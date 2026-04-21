@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+title: "Microfluidic Onshape Library: Parametric CAD Primitives for Microfluidic Chip Design"
+abstract: >-
+  An open-source library of parametric microfluidic CAD primitives implemented as
+  Onshape custom features in FeatureScript. Each primitive provides a parametric,
+  validated, fabrication-aware geometry generator for common microfluidic
+  components (flow-focusing droplet generators, hyperbolic taper spinning devices,
+  mixers, etc.). The library is designed to make microfluidic chip design fast,
+  reproducible, and accessible across multiple fabrication methods including
+  Flexdym hot embossing, CNC machining, and pulled glass capillary assembly.
+  Includes documentation of an LLM-assisted CAD development methodology used to
+  build the library.
+type: software
+authors:
+  - family-names: McGee
+    given-names: Tim
+    affiliation: "Impossible Fibers Inc. / Astera Institute"
+    # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"  # add your ORCID if you have one
+  - name: "The Microfluidic Onshape Library Contributors"
+keywords:
+  - microfluidics
+  - parametric CAD
+  - Onshape
+  - FeatureScript
+  - hot embossing
+  - Flexdym
+  - protein fiber spinning
+  - biomimetic engineering
+  - LLM-assisted design
+  - open hardware
+license: MIT
+repository-code: "https://github.com/Plumeriatiki/microfluidic-onshape-library"  # update if/when published
+url: "https://github.com/Plumeriatiki/microfluidic-onshape-library"               # update
+version: 0.1.0
+date-released: 2026-04-21
