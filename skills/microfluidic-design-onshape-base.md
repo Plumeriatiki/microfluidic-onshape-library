@@ -104,6 +104,41 @@ Without the `Default` annotation, booleans default to `false`. If a feature has 
 
 `vector(x, y)` returns a 2D vector. `vector(x, y, z)` returns 3D. Don't use `Vector3d` as a type annotation — it's not a valid declaration. Don't write `as Vector3d` casts. Just use `vector(...)` and trust the inferred type.
 
+### Cutting and boolean subtraction — use explicit `opBoolean`, not `opExtrude` with `REMOVE`
+
+For recessed features (channels cut into a substrate, through-holes piercing a chip), the *seemingly natural* pattern is `opExtrude` with `operationType: NewBodyOperationType.REMOVE` and a `booleanScope` argument pointing at the target body. **Avoid this.** Empirically (May 2026, on the hagfish PEO pultrusion steel+tape primitive) it has two failure modes:
+
+1. **Silent no-op.** Multi-region sketches (channel network + side ports + fiducials in one sketch) pass `opExtrude REMOVE` without error but the cuts never appear in the resulting body. The chip exports as a featureless block. Onshape's part view may briefly show sketch lines on the top surface that look like channels — they're just unconsumed sketch geometry, not actual recesses.
+2. **Cutter remnants.** Even when REMOVE does apply, multi-region sketches can leave the individual cutter solids in the Parts list as separate bodies. Naively unioning everything back to "consolidate to one part" refills the cuts exactly.
+
+The reliable pattern is **`opExtrude NEW` to create the cutter body, then `opBoolean SUBTRACTION` with `keepTools: false`**:
+
+```
+// 1. Extrude the cutter as a NEW body
+opExtrude(context, id + "channelCutter", {
+        "entities"      : qCreatedBy(chanSketchId, EntityType.FACE),
+        "direction"     : -1 * planeNormal,
+        "endBound"      : BoundingType.BLIND,
+        "endDepth"      : channelDepth,
+        "operationType" : NewBodyOperationType.NEW
+});
+const channelCutter = qCreatedBy(id + "channelCutter", EntityType.BODY);
+
+// 2. Subtract it from the target body, consuming the cutter
+opBoolean(context, id + "subtractChannels", {
+        "tools"         : channelCutter,
+        "targets"       : sheetBody,
+        "operationType" : BooleanOperationType.SUBTRACTION,
+        "keepTools"     : false
+});
+```
+
+`opBoolean` SUBTRACTION takes `targets` (the body that gets material removed) and `tools` (the bodies that do the removing). `keepTools: false` deletes the cutter after the operation completes, leaving exactly one body in the Parts list.
+
+Use this two-step pattern for every cut: one chain for the recessed-channel network, another for the through-hole ports, another for any additional features. It's verbose but each step is auditable, and the chip stays as a single solid body without manual consolidation.
+
+For raised features (Flexdym mold workflow where channels extrude *up* from the substrate as positive geometry), `opExtrude` with default `NEW` is still the right call — the channels become part of the body, no subtraction needed. This caveat only applies when you're cutting material out.
+
 ### Queries that don't exist
 
 Things that may look like they should exist but don't (avoid):
@@ -319,6 +354,8 @@ A flat block under the raised channels. Typical thickness 1–5mm. Margin around
 | Substrate/feature too small | Auto-compute extents; don't hardcode |
 | Sketch produces degenerate geometry | Use single closed polyline, not overlapping rects |
 | Feature fails silently | Look at FeatureScript notices panel for line numbers |
+| Cuts silently no-op (chip exports as featureless block) | Use `opExtrude NEW` + `opBoolean SUBTRACTION` with `keepTools: false`, not `opExtrude REMOVE` + `booleanScope` |
+| Body splits into N parts after multi-region cut | Same fix — explicit `opBoolean SUBTRACTION` consumes the cutters cleanly |
 
 ## Iteration discipline
 
