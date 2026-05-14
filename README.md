@@ -1,8 +1,8 @@
 # Microfluidic Onshape Library
 
-A growing library of parametric microfluidic CAD primitives for [Onshape](https://www.onshape.com/), implemented as custom features in FeatureScript. Designed to make microfluidic chip design fast, reproducible, and fabrication-aware.
+A growing library of parametric microfluidic CAD primitives for [Onshape](https://www.onshape.com/), implemented as custom features in FeatureScript. Designed to make microfluidic chip design fast, reproducible, and fabrication-aware — across multiple fabrication routes from Flexdym embossing to direct SLA print to fiber-laser-ablated stainless steel.
 
-> **Status:** Early release. Two primitives currently published (flow-focusing droplet generator, hyperbolic wet-spinning device), both targeting the Flexdym hot embossing workflow. Additional primitives and fabrication methods in active development.
+> **Status:** Early release. Two primitives currently published (flow-focusing droplet generator, hyperbolic wet-spinning device). Several additional primitives — including encapsulated-dope pultrusion variants for SLA-printed and laser-ablated steel chips — are in active prototype development and will be contributed back as they stabilize.
 
 ## Why this library exists
 
@@ -12,7 +12,7 @@ This library provides those geometries as Onshape custom features. Each primitiv
 
 - **Parametric** — every dimension exposed as a labeled dialog input
 - **Validated** — physical constraints enforced (e.g., orifice cannot be wider than the channel feeding it)
-- **Fabrication-aware** — draft angles, port pads, and substrate sizing built in for the target manufacturing method
+- **Fabrication-aware** — draft angles, port pads, substrate sizing, and feature minimums chosen for the target manufacturing method
 - **Composable** — primitives follow shared coordinate and unit conventions so they can be combined
 
 A working chip can be configured in seconds, modified by changing a single number, and exported to STL for fabrication.
@@ -23,7 +23,7 @@ A working chip can be configured in seconds, modified by changing a single numbe
 The canonical flow-focusing geometry — a dispersed-phase channel meets two perpendicular continuous-phase channels at an orifice, producing droplets at a controllable size. Designed for Flexdym hot embossing on Formlabs-printed molds.
 
 ### Hyperbolic Wet-Spinning Device
-A biomimetic protein fiber spinning chip. A hyperbolic taper aligns dope chains via constant extensional strain rate (mimicking the spider major ampullate spinning duct, after [Kojic et al. 2006](https://doi.org/10.1242/jeb.02466) and related work). Side-acid inlets trigger pH-driven coagulation in a parameterized mixing region. The nascent fiber emerges from a nozzle at the chip edge for pulltrusion. Optional observation window for in-process microscopy.
+A biomimetic protein fiber spinning chip. A hyperbolic taper aligns dope chains via constant extensional strain rate (mimicking the spider major ampullate spinning duct, after [Kojic et al. 2006](https://doi.org/10.1242/jeb.02466) and related work). Side-acid inlets trigger pH-driven coagulation in a parameterized mixing region. The nascent fiber emerges from a nozzle at the chip edge for pultrusion. Optional observation window for in-process microscopy.
 
 See [`docs/primitives/`](docs/primitives/) for full parameter documentation of each primitive.
 
@@ -41,7 +41,7 @@ See [`docs/primitives/`](docs/primitives/) for full parameter documentation of e
 8. Click the primitive, fill out the dialog, accept
 9. Right-click the resulting part → Export → STL → millimeters → Fine resolution
 
-The output STL is ready for 3D printing (or whatever fabrication path the primitive targets).
+The output STL is ready for the fabrication path the primitive targets.
 
 ### Designing a new primitive with LLM assistance
 
@@ -51,10 +51,10 @@ To use the methodology:
 
 1. Open a conversation with Claude (or your preferred LLM with file attachment support)
 2. Attach the relevant skill files from [`skills/`](skills/) — typically the base skill plus the relevant fabrication method skill
-3. Describe the chip you want in plain English, with as much physical/biological context as you can provide
-4. Iterate: paste generated code into Onshape, send compile errors back, refine until the geometry is correct
+3. Describe the chip you want in plain English, with as much physical / biological context as you can provide
+4. Iterate: paste generated code into Onshape, send compile errors and rendering screenshots back, refine until the geometry is correct
 
-Typical primitive development time using this approach: 1–3 hours including iteration.
+Typical primitive development time using this approach: 1–3 hours including iteration. Convergence to a clean-compile + valid-geometry primitive usually takes 4–8 iterations.
 
 ## Fabrication methods
 
@@ -62,9 +62,19 @@ Each primitive is designed for a specific fabrication workflow. Method-specific 
 
 | Method | Status | Best for |
 |---|---|---|
-| [Flexdym hot embossing](docs/fabrication-methods/flexdym.md) | Documented | Rapid prototyping, biology-compatible work, optical clarity |
-| [Machined glass/aluminum slides](docs/fabrication-methods/machined-slides.md) | Stub | High-pressure work, harsh chemistries, reusable fixtures |
+| [Flexdym hot embossing](docs/fabrication-methods/flexdym.md) | Documented | Rapid prototyping with frequent design iteration, biology-compatible chemistries, optical clarity |
+| Direct Formlabs SLA print (single-piece or two-piece + cover) | Prototype | Channels ≥ ~150 µm, single-step fabrication with no embossing, chemistries compatible with Clear / HT / BioMed Clear resins |
+| Fiber-laser ablation of stainless steel + PSA tape lamination | Prototype | Rigid, reusable chips; harsh chemistries (formic acid, HFIP, strong acid / base); features down to ~100 µm on ultrafast fiber laser systems |
+| [Machined glass / aluminum slides](docs/fabrication-methods/machined-slides.md) | Stub | High-pressure work, harsh chemistries, reusable fixtures via subtractive machining |
 | [Pulled glass capillary fixturing](docs/fabrication-methods/glass-capillary.md) | Stub | True 3D coaxial geometries (Utada-Weitz devices) |
+
+The two prototype methods are in active lab use but not yet written up in `docs/fabrication-methods/`. Skill files and worked-example primitives will land when those workflows stabilize.
+
+### STL → per-depth-layer bitmap pipeline (for laser workflows)
+
+For the fiber-laser ablation path, a companion browser tool [`tools/stl2layers.html`](tools/stl2layers.html) converts a primitive's exported STL into a stack of per-depth-layer bitmap PNGs. Each bitmap drives one raster pass of the laser at a calibrated fluence and depth, with the bitmap's first row rendered at 50% grey as a positional fiducial for the laser pipeline. The slicer is a fork of [FenrusCNCtools/stl2png](https://github.com/fenrus75/FenrusCNCtools) adapted for the multi-depth raster workflow; the underlying slicing algorithm is preserved unchanged from the original GPL-3.0 release. See [`tools/README.md`](tools/README.md) for full usage notes.
+
+For vector-input lasers, the companion FeatureScript primitive [`featurescript/layerStack.fs`](featurescript/layerStack.fs) emits per-Z-slice sketches inside Onshape that can be exported as DXF directly.
 
 ## Repository structure
 
@@ -86,17 +96,24 @@ microfluidic-onshape-library/
 │   ├── microfluidic-fab-machined-slides.md
 │   └── microfluidic-fab-glass-capillary.md
 ├── featurescript/                     ← the FeatureScript source files
+│   ├── flowFocusingDropletGenerator.fs
+│   ├── hyperbolicSpinningDevice.fs
+│   └── layerStack.fs                  ← Z-slice sketch emitter for DXF laser workflows
+├── tools/                             ← companion tools for the fab pipeline
+│   ├── stl2layers.html                ← STL → per-depth-layer bitmap stack (laser raster)
+│   ├── verify_layers.js               ← Node smoke test for the slicer
+│   └── README.md
 ├── examples/                          ← reference STL exports of generated chips
 └── images/                            ← screenshots and diagrams for docs
 ```
 
 ## Methodology — LLM-assisted CAD primitive development
 
-The development of this library used a tight iteration loop between an LLM (Anthropic's Claude) and the Onshape FeatureScript compiler. The model writes FeatureScript code; the user pastes it into Onshape and forwards back any compile errors or rendering issues; the model corrects and ships the next version. Typical convergence to a working primitive takes 4–8 iterations.
+The development of this library uses a tight iteration loop between an LLM (Anthropic's Claude) and the Onshape FeatureScript compiler. The model writes FeatureScript code; the user pastes it into Onshape and forwards back any compile errors or rendering issues; the model corrects and ships the next version. Typical convergence to a working primitive takes 4–8 iterations.
 
-The "skill" files in [`skills/`](skills/) capture the lessons learned from this process — FeatureScript syntax patterns, common pitfalls, microfluidic design conventions — in a format that can be loaded into a new LLM conversation to bootstrap a productive design session. This means future contributors (using Claude or any comparably capable LLM with file attachments) can extend the library without retracing the same learning curve.
+The "skill" files in [`skills/`](skills/) capture lessons learned from this process — FeatureScript syntax patterns, common pitfalls, microfluidic design conventions — in a format that can be loaded into a new LLM conversation to bootstrap a productive design session. The base skill in particular accumulates hard-won learnings about FeatureScript gotchas; recent additions include the explicit `opBoolean SUBTRACTION` pattern for cutting recessed features (opExtrude with `operationType: REMOVE` can silently no-op on multi-region sketches, leading to chips that export as featureless blocks).
 
-If you want to use this methodology to build new primitives, see [`docs/llm-assisted-development.md`](docs/llm-assisted-development.md).
+Future contributors using Claude or any comparably capable LLM with file attachments can extend the library without retracing the same learning curve. See [`docs/llm-assisted-development.md`](docs/llm-assisted-development.md) for the full workflow.
 
 ## Citing this work
 
@@ -110,7 +127,7 @@ The library is intentionally extensible: each primitive is a self-contained Feat
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT for the bulk of the library — see [`LICENSE`](LICENSE). The STL slicer in [`tools/stl2layers.html`](tools/stl2layers.html) is forked from [FenrusCNCtools](https://github.com/fenrus75/FenrusCNCtools) and retains its original GPL-3.0 license; the multi-depth-layer and fiducial-row modifications are released under the same terms. The `tools/verify_layers.js` test suite is GPL-3.0 by association.
 
 ## Acknowledgments
 
@@ -120,6 +137,8 @@ We additionally acknowledge:
 
 - [Onshape](https://www.onshape.com/) for making FeatureScript a powerful, open extensibility layer for parametric CAD
 - [Eden Microfluidics](https://www.edenmicrofluidics.com/) for the Flexdym hot embossing system that informs our primary fabrication workflow
+- [Formlabs](https://formlabs.com/) for the SLA printers and resin chemistries that enable our direct-print workflow
+- [FenrusCNCtools](https://github.com/fenrus75/FenrusCNCtools) for the open-source STL-to-PNG slicer that the laser-pipeline tooling is built on
 - The broader microfluidics community whose published work — particularly that of the Whitesides, Quake, Stone, Weitz, and Rising groups — provides the geometric and physical basis for the primitives included here
 
 ## Selected references
@@ -132,5 +151,6 @@ The primitives in this library are informed by the following work:
 - Kojic, N., Kojic, M., Gudlavalleti, S., & McKinley, G. (2004). Solvent removal during synthetic and Nephila fiber spinning. *Biomacromolecules*, 5(5), 1698–1707.
 - Rising, A., & Johansson, J. (2015). Toward spinning artificial spider silk. *Nature Chemical Biology*, 11(5), 309–315.
 - Andersson, M., et al. (2017). Biomimetic spinning of artificial spider silk from a chimeric minispidroin. *Nature Chemical Biology*, 13, 262–264.
+- Stroock, A. D., et al. (2002). Chaotic mixer for microchannels. *Science*, 295, 647–651.
 
 Each primitive's documentation in [`docs/primitives/`](docs/primitives/) cites the specific literature most relevant to its design.

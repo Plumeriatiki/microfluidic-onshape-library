@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>STL → Layered Bitmaps</title>
+    <style>
+        :root {
+            --bg:           #fafafa;
+            --surface:      #ffffff;
+            --fg:           #1f2328;
+            --fg-soft:      #4a5058;
+            --muted:        #6e747c;
+            --rule:         #d8dbe0;
+            --rule-strong:  #b6bac0;
+            --accent:       #2c5aa0;
+            --working-fg:   #1f6a3a;
+            --working-bg:   #e6f4ec;
+            --error-fg:     #a3261c;
+            --error-bg:     #fbe9e7;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: var(--fg);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .page {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 32px 40px 60px;
+        }
+
+        /* ---------- Header ---------- */
+        header {
+            border-bottom: 1px solid var(--rule);
+            padding-bottom: 20px;
+            margin-bottom: 28px;
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+        .subtitle {
+            margin: 0;
+            max-width: 76ch;
+            color: var(--fg-soft);
+            font-size: 14px;
+        }
+        .subtitle b { color: var(--fg); font-weight: 600; }
+
+        /* ---------- Section labels ---------- */
+        h2 {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 36px 0 14px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--rule);
+        }
+
+        /* ---------- Parameter grid ---------- */
+        .params {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 32px;
+        }
+        .param-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .param-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--fg);
+            margin: 16px 0 4px;
+        }
+        .param-label:first-child { margin-top: 0; }
+        .param-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 13px;
+        }
+        .param-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        input[type="text"], input[type="number"], select {
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--fg);
+            background: var(--surface);
+            border: 1px solid var(--rule-strong);
+            padding: 7px 10px;
+            border-radius: 4px;
+            width: 100%;
+            outline: none;
+        }
+        input[type="number"]:focus, input[type="text"]:focus, select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(44, 90, 160, 0.15);
+        }
+        input[type="radio"], input[type="checkbox"] {
+            accent-color: var(--accent);
+            margin: 0;
+        }
+        input[type="file"] {
+            font-family: inherit;
+            font-size: 13px;
+            color: var(--fg);
+        }
+        .help {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+
+        /* ---------- Status row ---------- */
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 14px 0 4px;
+            flex-wrap: wrap;
+        }
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border: 1px solid var(--rule-strong);
+            background: var(--surface);
+            color: var(--fg);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border-radius: 999px;
+        }
+        .pill .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            display: inline-block;
+        }
+        .pill.working {
+            background: var(--working-bg);
+            border-color: var(--working-fg);
+            color: var(--working-fg);
+        }
+        .pill.processing {
+            background: rgba(44, 90, 160, 0.10);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .pill.error {
+            background: var(--error-bg);
+            border-color: var(--error-fg);
+            color: var(--error-fg);
+        }
+        .status-text {
+            font-size: 13px;
+            color: var(--fg-soft);
+            line-height: 1.4;
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* ---------- Progress bar ---------- */
+        #Progress {
+            width: 100%;
+            height: 2px;
+            background: var(--rule);
+            margin: 12px 0 22px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        #Bar {
+            width: 0%;
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.18s ease;
+        }
+
+        /* ---------- Download button ---------- */
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            background: var(--accent);
+            color: #fff;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 4px;
+            transition: background 0.15s ease, opacity 0.15s ease;
+        }
+        .download-btn:hover { background: #234a85; }
+        .download-btn[disabled] {
+            background: var(--rule);
+            color: var(--muted);
+            pointer-events: none;
+            cursor: not-allowed;
+        }
+
+        /* ---------- Layer previews ---------- */
+        #thumbs {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+            align-items: start;
+        }
+        #thumbs .thumb-box {
+            font-size: 11px;
+            text-align: center;
+            color: var(--muted);
+        }
+        #thumbs canvas {
+            display: block;
+            margin: 0 auto 5px;
+            border: 1px solid var(--rule-strong);
+            background: #fff;
+            image-rendering: auto;
+        }
+        #thumbs .thumb-box > div:first-of-type {
+            color: var(--fg);
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+
+        /* ---------- Footer ---------- */
+        footer {
+            margin-top: 56px;
+            padding-top: 16px;
+            border-top: 1px solid var(--rule);
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+
+        /* ---------- Hidden legacy elements (JS expects #list) ---------- */
+        #list { display: none; }
+
+        @media (max-width: 800px) {
+            .page { padding: 22px 22px 48px; }
+            .params { grid-template-columns: 1fr; gap: 24px; }
+            h1 { font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+
+        <header>
+            <h1>STL → Layered Bitmaps</h1>
+            <p class="subtitle">
+                Slices an STL into <b>N depth layers</b> and emits one black/white bitmap per layer
+                — black where the part exists at that depth or above, white elsewhere.
+                Designed to drive multi-depth fiber-laser ablation programs from a parametric chip
+                STL. The first row of each bitmap is rendered at 50% grey as a positional fiducial
+                for the laser pipeline.
+            </p>
+        </header>
+
+        <!-- ========== Configuration ========== -->
+        <h2>Configuration</h2>
+
+        <div class="params">
+
+            <div class="param-group">
+                <div class="param-label">Orientation</div>
+                <div class="param-row">
+                    <label><input type="radio" name="or" value="top" checked> Top</label>
+                    <label><input type="radio" name="or" value="front"> Front</label>
+                    <label><input type="radio" name="or" value="side"> Side</label>
+                </div>
+
+                <div class="param-label">Resolution (pixels along longest dim)</div>
+                <input type="number" id="resInput" value="2048" min="32" max="8192" />
+                <div class="help">Default 2048. Higher = smoother edges in the saved PNGs (and bigger files).</div>
+
+                <div class="param-label">Depth offset (% from bottom)</div>
+                <input type="number" id="offsetInput" value="50" min="0" max="99" />
+                <div class="help">Skips below-this-Z bulk material so the layer thresholds concentrate on cut features. Default 50.</div>
+            </div>
+
+            <div class="param-group">
+                <div class="param-label">Number of depth layers</div>
+                <input type="number" id="layersInput" value="10" min="1" max="500" />
+                <div class="help">10–50 typical for stainless ablation; one PNG emitted per layer.</div>
+
+                <div class="param-label">Origin row (fiducial)</div>
+                <select id="originRow">
+                    <option value="top" selected>Top row (Y=0) — bitmap origin</option>
+                    <option value="bottom">Bottom row (Y=H-1)</option>
+                    <option value="none">None — no fiducial</option>
+                </select>
+
+                <div class="param-label">Grey level (0–255)</div>
+                <input type="number" id="greyLevel" value="128" min="0" max="255" />
+                <div class="help">128 = 50% grey. Replaces black on the origin row.</div>
+            </div>
+
+            <div class="param-group">
+                <div class="param-label">Polarity</div>
+                <div class="param-row">
+                    <label><input type="checkbox" id="invert"> Invert (black = empty space)</label>
+                </div>
+                <div class="help">Default: black = material at this depth. Toggle if your laser pipeline reads the opposite convention.</div>
+
+                <div class="param-label" style="margin-top: 20px;">STL input</div>
+                <input type="file" id="files" accept=".stl" />
+                <output id="list"></output>
+                <div class="help">Binary or ASCII STL. Up to ~5M triangles processable in-browser.</div>
+            </div>
+
+        </div>
+
+        <!-- ========== Status ========== -->
+        <h2>Status</h2>
+
+        <div class="status-row">
+            <span class="pill" id="statusPill"><span class="dot"></span>Ready</span>
+            <span class="status-text" id="status">Select an STL to begin.</span>
+        </div>
+
+        <div id="Progress"><div id="Bar"></div></div>
+
+        <a id="downloadZip" class="download-btn" disabled>Download Layer Stack (.zip)</a>
+
+        <!-- ========== Layer previews ========== -->
+        <h2>Layer Previews</h2>
+
+        <div id="thumbs"></div>
+
+        <!-- ========== Footer ========== -->
+        <footer>
+            Part of the <a href="https://github.com/Plumeriatiki/microfluidic-onshape-library">Microfluidic Onshape Library</a>.
+            STL slicer forked from <a href="https://github.com/fenrus75/FenrusCNCtools">FenrusCNCtools/stl2png</a>
+            (Arjan van de Ven, GPL-3.0). Per-depth-layer output and origin-row fiducial added for fiber-laser raster workflows.
+            Released under the same GPL-3.0 license. Requires <a href="https://stuk.github.io/jszip/">JSZip</a> from CDN to bundle the layer stack.
+        </footer>
+
+    </div>
+
+    <!-- JSZip for bundling layer PNGs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+    /*
+        STL → Layered Bitmaps
+        Forked from FenrusCNCtools/stl2png.js (Arjan van de Ven, 2020, GPL-3.0).
+        Modifications: per-depth-layer output, fiducial origin row.
+
+        This file is part of the Microfluidic Onshape Library and is
+        released under the GPL-3.0 license (inherited from the upstream).
+    */
+
+    // ---------- STL parsing (adapted from stl2png.js) ----------
+
+    let desired_resolution = 1024;
+    let zoffset = 0;
+    let orientation = 0;
+
+    let global_minX, global_minY, global_minZ;
+    let global_maxX, global_maxY, global_maxZ;
+
+    function reset_globals() {
+        global_minX = global_minY = global_minZ = 6e8;
+        global_maxX = global_maxY = global_maxZ = -6e8;
+    }
+
+    function data_f32_to_number(data, offset) {
+        let u32 = (data.charCodeAt(offset)      ) +
+                  (data.charCodeAt(offset+1)<<8 ) +
+                  (data.charCodeAt(offset+2)<<16) +
+                  (data.charCodeAt(offset+3)<<24);
+        let sign = (u32 & 0x80000000) ? -1 : 1;
+        let mant = (u32 & 0x7FFFFF);
+        let exp  = (u32 >> 23) & 0xFF;
+        if (exp === 0) return 0;
+        if (exp === 0xFF) return NaN;
+        exp -= 127;
+        mant += 0x800000;
+        return sign * (mant / 8388608.0) * Math.pow(2, exp);
+    }
+
+    function reorient(v) {
+        if (orientation === 1) {
+            const x = v[0], y = v[1], z = v[2];
+            v[0] = x; v[1] = -z; v[2] = y;
+        } else if (orientation === 2) {
+            const x = v[0], y = v[1], z = v[2];
+            v[0] = y; v[1] = -z; v[2] = -x;
+        }
+    }
+
+    function Triangle(data, offset) {
+        this.vertex = [[0,0,0],[0,0,0],[0,0,0]];
+        for (let i = 0; i < 3; i++) {
+            this.vertex[i][0] =  data_f32_to_number(data, offset + 12 + i*12);
+            this.vertex[i][1] = -data_f32_to_number(data, offset + 16 + i*12);
+            this.vertex[i][2] =  data_f32_to_number(data, offset + 20 + i*12);
+            reorient(this.vertex[i]);
+        }
+        this._finishBounds();
+    }
+
+    function Triangle_Ascii(line3, line4, line5) {
+        this.vertex = [[0,0,0],[0,0,0],[0,0,0]];
+        const lines = [line3, line4, line5].map(l => l.trim().split(/\s+/));
+        for (let i = 0; i < 3; i++) {
+            this.vertex[i][0] =  parseFloat(lines[i][1]);
+            this.vertex[i][1] = -parseFloat(lines[i][2]);
+            this.vertex[i][2] =  parseFloat(lines[i][3]);
+            reorient(this.vertex[i]);
+        }
+        this._finishBounds();
+    }
+
+    Triangle.prototype._finishBounds =
+    Triangle_Ascii.prototype._finishBounds = function() {
+        const v = this.vertex;
+        this.minX = Math.min(v[0][0], v[1][0], v[2][0]);
+        this.minY = Math.min(v[0][1], v[1][1], v[2][1]);
+        this.minZ = Math.min(v[0][2], v[1][2], v[2][2]);
+        this.maxX = Math.max(v[0][0], v[1][0], v[2][0]);
+        this.maxY = Math.max(v[0][1], v[1][1], v[2][1]);
+        this.maxZ = Math.max(v[0][2], v[1][2], v[2][2]);
+        this.status = 0;
+
+        global_minX = Math.min(global_minX, this.minX);
+        global_minY = Math.min(global_minY, this.minY);
+        global_minZ = Math.min(global_minZ, this.minZ);
+        global_maxX = Math.max(global_maxX, this.maxX);
+        global_maxY = Math.max(global_maxY, this.maxY);
+        global_maxZ = Math.max(global_maxZ, this.maxZ);
+    };
+
+    let triangles = [];
+    let buckets = [];
+    let l2buckets = [];
+
+    function normalize_design_to_zero() {
+        for (const t of triangles) {
+            for (let i = 0; i < 3; i++) {
+                t.vertex[i][0] -= global_minX;
+                t.vertex[i][1] -= global_minY;
+                t.vertex[i][2] -= global_minZ;
+            }
+            t.minX -= global_minX; t.maxX -= global_minX;
+            t.minY -= global_minY; t.maxY -= global_minY;
+            t.minZ -= global_minZ; t.maxZ -= global_minZ;
+        }
+        global_maxX -= global_minX;
+        global_maxY -= global_minY;
+        global_maxZ -= global_minZ;
+        global_minX = global_minY = global_minZ = 0;
+    }
+
+    function scale_design(newsize) {
+        normalize_design_to_zero();
+        if (global_maxX < 0.1 || global_maxY < 0.1) {
+            throw new Error("Degenerate STL bounds: " + global_maxX + " x " + global_maxY);
+        }
+        let factor = Math.min(newsize / global_maxX, newsize / global_maxY);
+        for (const t of triangles) {
+            for (let i = 0; i < 3; i++) {
+                t.vertex[i][0] *= factor;
+                t.vertex[i][1] *= factor;
+                t.vertex[i][2] *= factor;
+            }
+            t.minX *= factor; t.maxX *= factor;
+            t.minY *= factor; t.maxY *= factor;
+            t.minZ *= factor; t.maxZ *= factor;
+        }
+        global_maxX *= factor;
+        global_maxY *= factor;
+        global_maxZ *= factor;
+    }
+
+    function point_to_the_left(X, Y, AX, AY, BX, BY) {
+        return (BX-AX)*(Y-AY) - (BY-AY)*(X-AX);
+    }
+
+    function within_triangle(X, Y, t) {
+        const d1 = point_to_the_left(X, Y, t.vertex[0][0], t.vertex[0][1], t.vertex[1][0], t.vertex[1][1]);
+        const d2 = point_to_the_left(X, Y, t.vertex[1][0], t.vertex[1][1], t.vertex[2][0], t.vertex[2][1]);
+        const d3 = point_to_the_left(X, Y, t.vertex[2][0], t.vertex[2][1], t.vertex[0][0], t.vertex[0][1]);
+        const has_neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+        const has_pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+        return !(has_neg && has_pos);
+    }
+
+    function calc_Z(X, Y, t) {
+        const det = (t.vertex[1][1] - t.vertex[2][1]) * (t.vertex[0][0] - t.vertex[2][0]) +
+                    (t.vertex[2][0] - t.vertex[1][0]) * (t.vertex[0][1] - t.vertex[2][1]);
+        const l1 = ((t.vertex[1][1] - t.vertex[2][1]) * (X - t.vertex[2][0]) +
+                    (t.vertex[2][0] - t.vertex[1][0]) * (Y - t.vertex[2][1])) / det;
+        const l2 = ((t.vertex[2][1] - t.vertex[0][1]) * (X - t.vertex[2][0]) +
+                    (t.vertex[0][0] - t.vertex[2][0]) * (Y - t.vertex[2][1])) / det;
+        const l3 = 1.0 - l1 - l2;
+        return l1 * t.vertex[0][2] + l2 * t.vertex[1][2] + l3 * t.vertex[2][2];
+    }
+
+    function make_buckets() {
+        buckets = []; l2buckets = [];
+        let slop = Math.max(global_maxX, global_maxY) / 50;
+        let maxslop = slop * 2;
+        for (let i = 0; i < triangles.length; i++) {
+            if (triangles[i].status > 0) continue;
+            const bucket = { triangles: [triangles[i]], status: 0,
+                             minX: triangles[i].minX, maxX: triangles[i].maxX,
+                             minY: triangles[i].minY, maxY: triangles[i].maxY };
+            triangles[i].status = 1;
+            const rXmax = bucket.maxX + slop, rYmax = bucket.maxY + slop;
+            const rXmin = bucket.minX - slop, rYmin = bucket.minY - slop;
+            const reach = Math.min(triangles.length, i + 50000);
+            for (let j = i + 1; j < reach && bucket.triangles.length < 64; j++) {
+                const t = triangles[j];
+                if (t.status === 0 && t.maxX <= rXmax && t.maxY <= rYmax &&
+                    t.minY >= rYmin && t.minX >= rXmin) {
+                    bucket.maxX = Math.max(bucket.maxX, t.maxX);
+                    bucket.maxY = Math.max(bucket.maxY, t.maxY);
+                    bucket.minX = Math.min(bucket.minX, t.minX);
+                    bucket.minY = Math.min(bucket.minY, t.minY);
+                    bucket.triangles.push(t);
+                    t.status = 1;
+                }
+            }
+            bucket.minX -= 0.001; bucket.minY -= 0.001;
+            bucket.maxX += 0.001; bucket.maxY += 0.001;
+            buckets.push(bucket);
+        }
+
+        slop = Math.max(global_maxX, global_maxY) / 10;
+        maxslop = slop * 2;
+        for (let i = 0; i < buckets.length; i++) {
+            if (buckets[i].status > 0) continue;
+            const l2 = { buckets: [buckets[i]], status: 0,
+                         minX: buckets[i].minX, maxX: buckets[i].maxX,
+                         minY: buckets[i].minY, maxY: buckets[i].maxY };
+            buckets[i].status = 1;
+            const rXmax = l2.maxX + slop, rYmax = l2.maxY + slop;
+            const rXmin = l2.minX - slop, rYmin = l2.minY - slop;
+            for (let j = i + 1; j < buckets.length && l2.buckets.length < 64; j++) {
+                const b = buckets[j];
+                if (b.status === 0 && b.maxX <= rXmax && b.maxY <= rYmax &&
+                    b.minY >= rYmin && b.minX >= rXmin) {
+                    l2.maxX = Math.max(l2.maxX, b.maxX);
+                    l2.maxY = Math.max(l2.maxY, b.maxY);
+                    l2.minX = Math.min(l2.minX, b.minX);
+                    l2.minY = Math.min(l2.minY, b.minY);
+                    l2.buckets.push(b);
+                    b.status = 1;
+                }
+            }
+            l2buckets.push(l2);
+        }
+    }
+
+    function get_height(X, Y) {
+        let value = 0;
+        for (const l2 of l2buckets) {
+            if (l2.minX > X || l2.minY > Y || l2.maxX < X || l2.maxY < Y) continue;
+            for (const b of l2.buckets) {
+                if (b.minX > X || b.minY > Y || b.maxX < X || b.maxY < Y) continue;
+                for (const t of b.triangles) {
+                    if (t.minX > X || t.minY > Y || t.maxX < X || t.maxY < Y) continue;
+                    if (!within_triangle(X, Y, t)) continue;
+                    const z = calc_Z(X, Y, t);
+                    if (z > value) value = z;
+                }
+            }
+        }
+        return value;
+    }
+
+    function process_data(data) {
+        triangles = []; reset_globals();
+        if (data.length < 84) throw new Error("STL too short");
+
+        const isAscii = data[0]==='s' && data[1]==='o' && data[2]==='l' &&
+                        data[3]==='i' && data[4]==='d';
+
+        if (isAscii) {
+            const lines = data.split('\n');
+            for (let i = 1; i + 6 < lines.length; i += 7) {
+                if (!lines[i+2] || !lines[i+3] || !lines[i+4]) continue;
+                triangles.push(new Triangle_Ascii(lines[i+2], lines[i+3], lines[i+4]));
+            }
+        } else {
+            const total = (data.charCodeAt(80))      + (data.charCodeAt(81)<<8) +
+                          (data.charCodeAt(82)<<16) + (data.charCodeAt(83)<<24);
+            if (84 + total * 50 !== data.length) {
+                throw new Error("Binary STL length mismatch: file=" + data.length +
+                                " expected=" + (84 + total*50) + " (" + total + " triangles)");
+            }
+            for (let i = 0; i < total; i++) {
+                triangles.push(new Triangle(data, 84 + i * 50));
+            }
+        }
+
+        scale_design(desired_resolution);
+        make_buckets();
+    }
+
+    async function compute_heightmap_async(W, H, onProgress) {
+        const heights = new Float32Array(W * H);
+        const yieldEvery = Math.max(1, Math.floor(H / 50));
+        for (let Y = 0; Y < H; Y++) {
+            for (let X = 0; X < W; X++) {
+                heights[X + Y*W] = get_height(X, Y);
+            }
+            if (Y % yieldEvery === 0) {
+                onProgress(Y / H);
+                await new Promise(r => setTimeout(r, 0));
+            }
+        }
+        onProgress(1.0);
+        return heights;
+    }
+
+    function render_layer(heights, W, H, threshold, opts) {
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        const img = ctx.createImageData(W, H);
+        const data = img.data;
+
+        const black = opts.invert ? 255 : 0;
+        const white = opts.invert ? 0 : 255;
+
+        for (let Y = 0; Y < H; Y++) {
+            for (let X = 0; X < W; X++) {
+                const i = X + Y * W;
+                const isMaterial = heights[i] >= threshold && heights[i] > 1e-6;
+                const v = isMaterial ? black : white;
+                const p = i * 4;
+                data[p  ] = v; data[p+1] = v; data[p+2] = v; data[p+3] = 255;
+            }
+        }
+
+        if (opts.originRow !== 'none') {
+            const rowY = (opts.originRow === 'top') ? 0 : (H - 1);
+            for (let X = 0; X < W; X++) {
+                const p = (X + rowY * W) * 4;
+                if (data[p] === black) {
+                    data[p  ] = opts.greyLevel;
+                    data[p+1] = opts.greyLevel;
+                    data[p+2] = opts.greyLevel;
+                }
+            }
+        }
+
+        ctx.putImageData(img, 0, 0);
+        return canvas;
+    }
+
+    function canvasToBlob(canvas) {
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    let inputFilename = "model";
+
+    function setStatus(msg) { document.getElementById('status').textContent = msg; updatePill(msg); }
+    function setProgress(frac) {
+        document.getElementById('Bar').style.width = (Math.round(frac * 100)) + "%";
+    }
+
+    function updatePill(msg) {
+        const pill = document.getElementById('statusPill');
+        const lower = (msg || '').toLowerCase();
+        pill.classList.remove('working', 'processing', 'error');
+        let label = 'Ready';
+        if (lower.startsWith('error')) { pill.classList.add('error'); label = 'Error'; }
+        else if (lower.startsWith('done')) { pill.classList.add('working'); label = 'Done'; }
+        else if (lower.startsWith('ready')) { label = 'Ready'; }
+        else if (lower.length > 0) { pill.classList.add('processing'); label = 'Processing'; }
+        pill.innerHTML = '<span class="dot"></span>' + label;
+    }
+
+    document.querySelectorAll('input[name="or"]').forEach(el => {
+        el.addEventListener('change', () => {
+            const v = el.value;
+            orientation = (v === 'top') ? 0 : (v === 'front') ? 1 : 2;
+        });
+    });
+
+    async function processFile(file) {
+        const dl = document.getElementById('downloadZip');
+        dl.setAttribute('disabled', '');
+        dl.removeAttribute('href');
+        document.getElementById('thumbs').innerHTML = '';
+
+        inputFilename = file.name.replace(/\.stl$/i, '') || 'model';
+        desired_resolution = Math.max(32, Math.floor(parseFloat(
+            document.getElementById('resInput').value)) || 1024);
+        zoffset = Math.max(0, Math.min(99, Math.floor(parseFloat(
+            document.getElementById('offsetInput').value)) || 0));
+        const numLayers = Math.max(1, Math.min(500, Math.floor(parseFloat(
+            document.getElementById('layersInput').value)) || 10));
+        const opts = {
+            originRow: document.getElementById('originRow').value,
+            greyLevel: Math.max(0, Math.min(255, Math.floor(parseFloat(
+                document.getElementById('greyLevel').value)) || 128)),
+            invert: document.getElementById('invert').checked
+        };
+
+        setStatus("Reading file…");
+        setProgress(0);
+
+        const reader = new FileReader();
+        reader.readAsBinaryString(file);
+        await new Promise(res => reader.onloadend = res);
+
+        try {
+            setStatus("Parsing STL…");
+            process_data(reader.result);
+        } catch (e) {
+            setStatus("Error: " + e.message);
+            return;
+        }
+
+        const W = Math.ceil(global_maxX);
+        const H = Math.ceil(global_maxY);
+        setStatus(`Parsed ${triangles.length} triangles. Bounds: ${W} × ${H} px, Z=${global_maxZ.toFixed(2)} px-units. Computing heightmap…`);
+
+        const heights = await compute_heightmap_async(W, H, p => setProgress(p * 0.7));
+
+        let zmin = 0, zmax = global_maxZ;
+        if (zoffset > 0) {
+            zmin = 0.01 * zoffset * global_maxZ;
+        }
+        const dz = (zmax - zmin) / numLayers;
+
+        setStatus(`Heightmap done. Rendering ${numLayers} layers…`);
+
+        const zip = new JSZip();
+        const thumbs = document.getElementById('thumbs');
+
+        for (let k = 0; k < numLayers; k++) {
+            const thresholdTop = zmax - (k + 1) * dz;
+            const threshold = Math.max(thresholdTop, 1e-6);
+            const canvas = render_layer(heights, W, H, threshold, opts);
+
+            const idx = String(k).padStart(3, '0');
+            const layerName = `${inputFilename}_layer_${idx}.png`;
+            const blob = await canvasToBlob(canvas);
+            zip.file(layerName, blob);
+
+            const thumbMaxPx = 140;
+            const srcW = canvas.width, srcH = canvas.height;
+            let tW, tH;
+            if (srcW >= srcH) {
+                tW = thumbMaxPx;
+                tH = Math.max(1, Math.round(thumbMaxPx * srcH / srcW));
+            } else {
+                tH = thumbMaxPx;
+                tW = Math.max(1, Math.round(thumbMaxPx * srcW / srcH));
+            }
+            const tCanvas = document.createElement('canvas');
+            tCanvas.width = tW;
+            tCanvas.height = tH;
+            const tCtx = tCanvas.getContext('2d');
+            tCtx.imageSmoothingEnabled = true;
+            tCtx.imageSmoothingQuality = 'high';
+            tCtx.drawImage(canvas, 0, 0, tW, tH);
+
+            const box = document.createElement('div');
+            box.className = 'thumb-box';
+            box.innerHTML = `<div>layer ${idx}</div>`;
+            box.prepend(tCanvas);
+            const depthLabel = document.createElement('div');
+            depthLabel.textContent = `z≥${threshold.toFixed(1)}`;
+            box.appendChild(depthLabel);
+            thumbs.appendChild(box);
+
+            setProgress(0.7 + (k + 1) / numLayers * 0.25);
+            await new Promise(r => setTimeout(r, 0));
+        }
+
+        setStatus(`Bundling ${numLayers} layers into ZIP…`);
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        dl.href = url;
+        dl.download = `${inputFilename}_layers.zip`;
+        dl.removeAttribute('disabled');
+        setProgress(1.0);
+        setStatus(`Done. ${numLayers} layers (${W}×${H}px each) ready in ZIP.`);
+    }
+
+    document.getElementById('files').addEventListener('change', function(e) {
+        const f = this.files && this.files[0];
+        if (!f) return;
+        if (!/\.stl$/i.test(f.name)) {
+            setStatus("Not an STL file: " + f.name);
+            return;
+        }
+        document.getElementById('list').textContent = f.name;
+        processFile(f).catch(err => {
+            console.error(err);
+            setStatus("Error: " + err.message);
+        });
+    });
+    </script>
+</body>
+</html>
