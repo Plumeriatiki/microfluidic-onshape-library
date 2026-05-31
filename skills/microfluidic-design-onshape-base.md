@@ -278,6 +278,33 @@ definition.sketchPlane is Query;
 }
 ```
 
+### Geometry anchoring — fix the critical edge, cascade backward from there
+
+When the chip has a feature at a chip edge that has a hard physical constraint — a flush fiber exit at the right edge, a leader-fiber entry slot at the left edge, an open chip-edge nozzle — the rest of the geometry should be cascaded from that anchor, not from the opposite edge.
+
+The trap (May 2026, biomimetic spinning processor v0.2): the chip was left-anchored. The dope inlet was placed at `leftMargin` from the chip's left edge, all the downstream zones (LLPS, hyperbolic taper, lock, sheath, exit taper) walked rightward by their configured lengths, and the exit taper was forced to terminate at `x = chipLength`. Whenever the user picked a `chipLength` larger than the sum of the upstream zones, the exit taper auto-stretched to fill the gap. A 3 mm exit taper became a 24 mm shallow-angle constriction, which is a clogging hazard for coacervate-laden flow.
+
+The fix is to invert the cascade. Pick the edge with the hard constraint as the anchor, walk every zone *backward* from there, and let any leftover chip length show up as harmless closed substrate on the *opposite* edge. For the biomimetic processor:
+
+```
+const xRightEdge = chipLength;
+const xExitTaperEnd   = xRightEdge;
+const xExitTaperStart = xExitTaperEnd - exitTaperLength;
+const xSheathCenter   = xExitTaperStart - sheathInletWidth / 2;
+const xPostLock       = xSheathCenter   - sheathInletWidth / 2;
+const xLockCenter     = xPostLock - lockToSheathDistance - lockInletWidth / 2;
+// ... continue backward through taper, LLPS, dope
+const xChannelLeft    = xDopeCenter - dopeInletWidth / 2;
+const autoLeftMargin  = xChannelLeft;  // whatever's left of the chip after the cascade
+
+if (autoLeftMargin < 500 * um)
+    throw regenError("Chip too short: zones don't fit.", ["chipLength", ...]);
+```
+
+This pattern eliminates auto-stretching artifacts. Every zone is exactly the user-specified length; the leftover chip length goes to the side that doesn't have a constrained feature (where it serves as handling clearance or fluidic-manifold space). The user can pick `chipLength` to match whatever steel stock they have without changing the channel pattern at all — making the chip longer just adds more substrate on the unanchored side.
+
+The mental model: identify which features have hard edge constraints, use those as anchors, derive everything else.
+
 ### Channel topology — use polylines for complex shapes
 
 Multiple overlapping rectangles for a complex channel network can produce degenerate geometry (zero-area slivers, ambiguous regions). The cleaner approach: trace the channel outline as a single closed polyline of `skLineSegment` calls.
@@ -356,6 +383,7 @@ A flat block under the raised channels. Typical thickness 1–5mm. Margin around
 | Feature fails silently | Look at FeatureScript notices panel for line numbers |
 | Cuts silently no-op (chip exports as featureless block) | Use `opExtrude NEW` + `opBoolean SUBTRACTION` with `keepTools: false`, not `opExtrude REMOVE` + `booleanScope` |
 | Body splits into N parts after multi-region cut | Same fix — explicit `opBoolean SUBTRACTION` consumes the cutters cleanly |
+| Edge-anchored feature auto-stretches when chip is "too long" | Right-anchor the geometry: cascade backward from the constrained edge, let the opposite edge absorb extra substrate |
 
 ## Iteration discipline
 
